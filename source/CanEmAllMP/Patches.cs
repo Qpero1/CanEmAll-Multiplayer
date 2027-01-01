@@ -93,13 +93,20 @@ namespace CanEmAllMP
         {
             try { PlayerStats.AfterOtherDamage(__instance, __state, true); } catch { }
         }
-        [HarmonyPrefix, HarmonyPatch(typeof(Enemy), nameof(Enemy.BleedDamage))]
+        /// Since game v0.1.2 BleedDamage is inlined into UpdateBleeding (every frame, from LateUpdate), so hook that.
+        [HarmonyPrefix, HarmonyPatch(typeof(Enemy), nameof(Enemy.UpdateBleeding))]
         public static void StatsBleedPrefix(Enemy __instance, out bool __state)
         {
             __state = true;
-            try { __state = !Net.IsHost || __instance.IsDead; } catch { }
+            try
+            {
+                // health only changes on the creature's authority: keep the blood, never let the damage tick come due
+                if (EnemySync.IsRemote(__instance)) __instance.bleedTimer = 1f;
+                __state = !Net.IsHost || __instance.IsDead;
+            }
+            catch { }
         }
-        [HarmonyPostfix, HarmonyPatch(typeof(Enemy), nameof(Enemy.BleedDamage))]
+        [HarmonyPostfix, HarmonyPatch(typeof(Enemy), nameof(Enemy.UpdateBleeding))]
         public static void StatsBleedPostfix(Enemy __instance, bool __state)
         {
             try { PlayerStats.AfterOtherDamage(__instance, __state, false); } catch { }
@@ -150,9 +157,6 @@ namespace CanEmAllMP
         public static bool ChangeMoneyPrefix() => !EnemySync.Replaying;
 
         /// Health only changes on the creature's authority.
-        [HarmonyPrefix, HarmonyPatch(typeof(Enemy), nameof(Enemy.BleedDamage))]
-        public static bool EnemyBleedPrefix(Enemy __instance) => !EnemySync.IsRemote(__instance);
-
         [HarmonyPrefix, HarmonyPatch(typeof(Enemy), nameof(Enemy.ShockwaveDamage))]
         public static bool EnemyShockPrefix(Enemy __instance) => !EnemySync.IsRemote(__instance);
 
@@ -432,6 +436,11 @@ namespace CanEmAllMP
             if (HostSave.UsingHostSave) HostSave.MoneySettleUntil = UnityEngine.Time.unscaledTime + 1.5f;
         }
 
+        /// Since game v0.1.2 MoneyManager.StartGame is inlined into StartGameCoroutine, so the hook above never fires
+        /// there. MailManager.StartGame is still a real call right after it.
+        [HarmonyPostfix, HarmonyPatch(typeof(MailManager), nameof(MailManager.StartGame))]
+        public static void MailStartGamePostfix() => MoneyStartGamePostfix();
+
         // ---------------------------------------------------------------- suicide (tube / grinder) ends the day for all
 
         public static bool SuicideFromNet;
@@ -665,6 +674,10 @@ namespace CanEmAllMP
         {
             try { SaveBackups.BeforeSave(); } catch (System.Exception e) { Plugin.Log.LogError(e); }
         }
+
+        /// Same for Save(out string error), the one the day end uses (__result picks that overload, see PatchRunner).
+        [HarmonyPrefix, HarmonyPatch(typeof(SaveManager), nameof(SaveManager.Save)), AllOverloads]
+        public static void SaveWithResultBackupPrefix(ref bool __result) => SaveBackupPrefix();
 
         /// Multiplayer save slots: redirect the one path every save read/write uses.
         [HarmonyPostfix, HarmonyPatch(typeof(SaveManager), nameof(SaveManager.SavePath), MethodType.Getter)]

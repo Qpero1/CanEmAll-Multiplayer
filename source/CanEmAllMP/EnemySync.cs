@@ -516,6 +516,13 @@ namespace CanEmAllMP
 
                 p.FromPos = p.Enemy.transform.position;
                 p.FromRot = p.Enemy.transform.rotation;
+                // the game turns creatures in FixedUpdate, which joiners skip: face the way the host's creature moved
+                var step = pos - p.ToPos; step.y = 0f;
+                if (!dead && state != (byte)Enemy.State.WaitingInsideTruck && step.sqrMagnitude > 0.0004f)
+                {
+                    p.Enemy.targetRot = Quaternion.LookRotation(step, Vector3.up);
+                    p.Enemy.currentRotationSpeed = p.Enemy.rotationSpeed;
+                }
                 p.ToPos = pos; p.ToRot = rot;
                 p.LerpStart = now;
 

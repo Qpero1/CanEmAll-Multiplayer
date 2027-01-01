@@ -341,9 +341,7 @@ namespace CanEmAllMP
                 if (r.KickLabel != null) Loc.Set(r.KickLabel, "SURE?");
                 return;
             }
-            string name = Net.NameOf(r.Id);
-            Net.Kick(r.Id);
-            Extras.Announce(name + " was kicked");
+            Net.Kick(r.Id); // everyone sees "X was kicked" when the player is gone (OnPlayerLeft)
             r.ConfirmUntil = 0f;
         }
 
