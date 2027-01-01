@@ -57,7 +57,8 @@ namespace CanEmAllMP
                 var lm = LanguageManager.Instance;
                 if (lm == null) return null;
                 var w = lm.Text(id);
-                return string.IsNullOrEmpty(w) || w == id ? null : w;
+                // the game answers unknown ids (e.g. a player called "JaKaL") with a red "Error"
+                return string.IsNullOrEmpty(w) || w == id || w.Contains(">Error<") ? null : w;
             }
             catch { return null; }
         }
